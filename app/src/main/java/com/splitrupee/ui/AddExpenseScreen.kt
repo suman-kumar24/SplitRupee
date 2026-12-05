@@ -4,7 +4,6 @@ package com.splitrupee.ui
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,7 +24,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -99,9 +97,6 @@ fun AddExpenseScreen(vm: MainViewModel, group: Group) {
         }
     }
 
-    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) scan(uri)
-    }
     val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val uri = photoUri
         if (ok && uri != null) scan(uri)
@@ -164,9 +159,6 @@ fun AddExpenseScreen(vm: MainViewModel, group: Group) {
         ) {
             ScanCard(
                 state = scanState,
-                onPick = {
-                    pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                },
                 onCamera = { startCamera() },
             )
 
@@ -292,21 +284,20 @@ private sealed interface ScanState {
 }
 
 @Composable
-private fun ScanCard(state: ScanState, onPick: () -> Unit, onCamera: () -> Unit) {
+private fun ScanCard(state: ScanState, onCamera: () -> Unit) {
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Fill from a screenshot", style = MaterialTheme.typography.titleMedium)
+            Text("Fill from a photo", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Pick a payment screenshot or bill, or take a photo. I'll read the amount, who paid and " +
+                "Take a photo of a bill or a payment screen. I'll read the amount, who paid and " +
                     "what it was for. It's read on your phone and never uploaded.",
                 style = MaterialTheme.typography.bodySmall,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onPick, enabled = state != ScanState.Reading) { Text("Choose image") }
-                OutlinedButton(onClick = onCamera, enabled = state != ScanState.Reading) { Text("Take photo") }
+                Button(onClick = onCamera, enabled = state != ScanState.Reading) { Text("Take photo") }
             }
             when (state) {
                 ScanState.Idle -> {}
@@ -316,7 +307,7 @@ private fun ScanCard(state: ScanState, onPick: () -> Unit, onCamera: () -> Unit)
                     Text("Reading the image…")
                 }
                 ScanState.NotUnderstood -> Text(
-                    "I couldn't make sense of that image. Try a clearer screenshot, or add the details yourself below.",
+                    "I couldn't make sense of that photo. Try a clearer one, or add the details yourself below.",
                     color = OwesColor,
                 )
                 is ScanState.Filled -> Column {

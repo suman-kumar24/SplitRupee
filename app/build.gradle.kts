@@ -59,8 +59,9 @@ dependencies {
     implementation(composeBom)
 
     implementation("androidx.core:core-ktx:1.15.0")
-    // Reads text from screenshots on the phone (model is bundled, works offline, no API key).
-    implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Reads text from photos on the phone. Uses the text model from Google Play services (downloaded
+    // once, on the phone) instead of bundling it, which keeps the APK small. No API key.
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")

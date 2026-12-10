@@ -39,21 +39,55 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.splitrupee.domain.Expense
 import com.splitrupee.domain.Group
 import com.splitrupee.domain.Money
 import com.splitrupee.domain.SplitCalculator
 import com.splitrupee.domain.SplitType
 
 @Composable
-fun AddExpenseScreen(vm: MainViewModel, group: Group) {
+fun AddExpenseScreen(vm: MainViewModel, group: Group, existing: Expense? = null) {
     val members = group.activeMembers
-    var description by remember { mutableStateOf("") }
-    var amountText by remember { mutableStateOf("") }
-    var paidBy by remember { mutableStateOf(members.firstOrNull()?.id.orEmpty()) }
-    var splitType by remember { mutableStateOf(SplitType.EQUAL) }
-    val included = remember { mutableStateMapOf<String, Boolean>().apply { members.forEach { put(it.id, true) } } }
-    val exactInputs = remember { mutableStateMapOf<String, String>() }
-    val percentInputs = remember { mutableStateMapOf<String, String>() }
+    var description by remember { mutableStateOf(existing?.description.orEmpty()) }
+    var amountText by remember {
+        mutableStateOf(existing?.let { Money.toInput(it.amountPaise) }.orEmpty())
+    }
+    var paidBy by remember { mutableStateOf(existing?.paidBy ?: members.firstOrNull()?.id.orEmpty()) }
+    var splitType by remember { mutableStateOf(existing?.splitType ?: SplitType.EQUAL) }
+    val included = remember {
+        mutableStateMapOf<String, Boolean>().apply {
+            members.forEach { m ->
+                val wasIncluded = existing == null ||
+                    existing.splitType != SplitType.EQUAL ||
+                    existing.shares.containsKey(m.id)
+                put(m.id, wasIncluded)
+            }
+        }
+    }
+    val exactInputs = remember {
+        mutableStateMapOf<String, String>().apply {
+            if (existing?.splitType == SplitType.EXACT) {
+                existing.shares.forEach { (id, paise) ->
+                    if (paise > 0) put(id, Money.toInput(paise))
+                }
+            }
+        }
+    }
+    val percentInputs = remember {
+        mutableStateMapOf<String, String>().apply {
+            val e = existing
+            if (e != null && e.splitType == SplitType.PERCENT && e.amountPaise > 0) {
+                val raw = members
+                    .filter { (e.shares[it.id] ?: 0L) > 0 }
+                    .associate { it.id to (e.shares.getValue(it.id) * 100.0 / e.amountPaise) }
+                val rounded = raw.mapValues { kotlin.math.round(it.value * 100) / 100.0 }.toMutableMap()
+                raw.maxByOrNull { it.value }?.key?.let { largest ->
+                    rounded[largest] = rounded.getValue(largest) + (100.0 - rounded.values.sum())
+                }
+                rounded.forEach { (id, pct) -> put(id, "%.2f".format(pct)) }
+            }
+        }
+    }
 
     val total = Money.parse(amountText) ?: 0L
 
@@ -79,14 +113,18 @@ fun AddExpenseScreen(vm: MainViewModel, group: Group) {
 
     fun save() {
         val shares = result.getOrNull() ?: return
-        vm.addExpense(group.id, description, total, paidBy, splitType, shares)
+        if (existing != null) {
+            vm.updateExpense(group.id, existing.id, description, total, paidBy, splitType, shares)
+        } else {
+            vm.addExpense(group.id, description, total, paidBy, splitType, shares)
+        }
         vm.back()
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Add expense") },
+                title = { Text(if (existing != null) "Edit expense" else "Add expense") },
                 navigationIcon = {
                     IconButton(onClick = { vm.back() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -179,7 +217,7 @@ fun AddExpenseScreen(vm: MainViewModel, group: Group) {
 
             Spacer(Modifier.height(8.dp))
             Button(enabled = canSave, onClick = { save() }, modifier = Modifier.fillMaxWidth()) {
-                Text("Save expense")
+                Text(if (existing != null) "Update expense" else "Save expense")
             }
         }
     }

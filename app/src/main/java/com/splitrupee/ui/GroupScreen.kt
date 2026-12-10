@@ -191,6 +191,8 @@ private val dateFormat = SimpleDateFormat("d MMM", Locale.ENGLISH)
 private fun ActivityTab(vm: MainViewModel, group: Group) {
     var openExpense by remember { mutableStateOf<Expense?>(null) }
     var openSettlement by remember { mutableStateOf<Settlement?>(null) }
+    var confirmDeleteExpense by remember { mutableStateOf<Expense?>(null) }
+    var confirmDeleteSettlement by remember { mutableStateOf<Settlement?>(null) }
 
     val items = (group.activeExpenses.map { ActivityItem.E(it) } +
         group.activeSettlements.map { ActivityItem.S(it) })
@@ -252,9 +254,17 @@ private fun ActivityTab(vm: MainViewModel, group: Group) {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { openExpense = null }) { Text("Close") } },
+            confirmButton = {
+                Row {
+                    TextButton(onClick = {
+                        openExpense = null
+                        vm.open(Screen.EditExpense(group.id, e.id))
+                    }) { Text("Edit") }
+                    TextButton(onClick = { openExpense = null }) { Text("Close") }
+                }
+            },
             dismissButton = {
-                TextButton(onClick = { vm.deleteExpense(group.id, e.id); openExpense = null }) {
+                TextButton(onClick = { openExpense = null; confirmDeleteExpense = e }) {
                     Text("Delete", color = OwesColor)
                 }
             },
@@ -270,10 +280,42 @@ private fun ActivityTab(vm: MainViewModel, group: Group) {
             },
             confirmButton = { TextButton(onClick = { openSettlement = null }) { Text("Close") } },
             dismissButton = {
-                TextButton(onClick = { vm.deleteSettlement(group.id, s.id); openSettlement = null }) {
+                TextButton(onClick = { openSettlement = null; confirmDeleteSettlement = s }) {
                     Text("Delete", color = OwesColor)
                 }
             },
+        )
+    }
+
+    confirmDeleteExpense?.let { e ->
+        AlertDialog(
+            onDismissRequest = { confirmDeleteExpense = null },
+            title = { Text("Delete expense?") },
+            text = {
+                Text("\"${e.description}\" (${Money.format(e.amountPaise)}) will be removed from this group. This can't be undone.")
+            },
+            confirmButton = {
+                TextButton(onClick = { vm.deleteExpense(group.id, e.id); confirmDeleteExpense = null }) {
+                    Text("Delete", color = OwesColor)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDeleteExpense = null }) { Text("Cancel") } },
+        )
+    }
+
+    confirmDeleteSettlement?.let { s ->
+        AlertDialog(
+            onDismissRequest = { confirmDeleteSettlement = null },
+            title = { Text("Delete settlement?") },
+            text = {
+                Text("${group.memberName(s.fromId)} paid ${group.memberName(s.toId)} ${Money.format(s.amountPaise)}. This payment will be removed. This can't be undone.")
+            },
+            confirmButton = {
+                TextButton(onClick = { vm.deleteSettlement(group.id, s.id); confirmDeleteSettlement = null }) {
+                    Text("Delete", color = OwesColor)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDeleteSettlement = null }) { Text("Cancel") } },
         )
     }
 }

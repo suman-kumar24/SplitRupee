@@ -22,6 +22,7 @@ sealed interface Screen {
     data object Groups : Screen
     data class GroupDetail(val groupId: String) : Screen
     data class AddExpense(val groupId: String) : Screen
+    data class EditExpense(val groupId: String, val expenseId: String) : Screen
 }
 
 const val INSTALL_LINK = "https://github.com/suman-kumar24/SplitRupee/releases/latest/download/SplitRupee.apk"
@@ -95,6 +96,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteExpense(groupId: String, expenseId: String) = editGroup(groupId) { g ->
         g.copy(expenses = g.expenses.map {
             if (it.id == expenseId) it.copy(deleted = true, updatedAt = now()) else it
+        })
+    }
+
+    fun updateExpense(
+        groupId: String,
+        expenseId: String,
+        description: String,
+        amountPaise: Long,
+        paidBy: String,
+        splitType: SplitType,
+        shares: Map<String, Long>,
+    ) = editGroup(groupId) { g ->
+        val now = now()
+        g.copy(expenses = g.expenses.map {
+            if (it.id == expenseId) it.copy(
+                description = description.trim().ifEmpty { "Expense" },
+                amountPaise = amountPaise,
+                paidBy = paidBy,
+                splitType = splitType,
+                shares = shares,
+                updatedAt = now,
+            ) else it
         })
     }
 

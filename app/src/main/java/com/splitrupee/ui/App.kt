@@ -52,5 +52,15 @@ fun App(vm: MainViewModel = viewModel()) {
             val group = groups.firstOrNull { it.id == screen.groupId }
             if (group == null) LaunchedEffect(screen) { vm.back() } else AddExpenseScreen(vm, group)
         }
+
+        is Screen.EditExpense -> {
+            val group = groups.firstOrNull { it.id == screen.groupId }
+            val expense = group?.expenses?.firstOrNull { it.id == screen.expenseId && !it.deleted }
+            if (group == null || expense == null) {
+                LaunchedEffect(screen) { vm.back() }
+            } else {
+                AddExpenseScreen(vm, group, existing = expense)
+            }
+        }
     }
 }
